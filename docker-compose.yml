@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-saude}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-saude}
+      POSTGRES_DB: ${POSTGRES_DB:-saude}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-saude} -d ${POSTGRES_DB:-saude}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  etl:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-saude}:${POSTGRES_PASSWORD:-saude}@db:5432/${POSTGRES_DB:-saude}
+      CPF_SALT: ${CPF_SALT:-troque-este-sal}
+    volumes:
+      - ./data/raw:/app/data/raw
+    command: ["python", "src/pipeline.py", "--gerar-dados"]
+
+volumes:
+  pgdata:
